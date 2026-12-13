@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agency Manager</title><meta name="theme-color" content="#1b2559">
+<style>
+:root{--bg:#eef1f7;--card:#fff;--ink:#101828;--mut:#5b667a;--line:#dde3ee;--pri:#3446c9;--pri2:#1b2559;--ok:#12805c;--bad:#c2410c;--r:14px}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:84px}
+header{background:linear-gradient(135deg,var(--pri2),var(--pri));color:#fff;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+.logo{width:42px;height:42px;border-radius:12px;background:#fff;color:var(--pri2);display:grid;place-items:center;font-size:24px;overflow:hidden;flex:none}.logo img{width:100%;height:100%;object-fit:cover}
+header b{font-size:18px}header small{display:block;opacity:.75;font-size:12px}header button{margin-left:auto}
+main{max-width:760px;margin:auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:16px}.mut{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.grid .card{margin:0}.big{font-size:22px;font-weight:800;margin-top:2px}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--pri);color:#fff;font:600 14px system-ui;cursor:pointer}button.g{background:#e6eaf5;color:var(--ink)}button.r{background:#fde9e2;color:var(--bad)}button.s{padding:6px 10px;font-size:12.5px}
+input,select,textarea{width:100%;padding:11px 12px;margin:4px 0 8px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+label{font-size:12.5px;font-weight:600;color:var(--mut)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;background:#e6eaf5;font-size:12px;font-weight:600}.chip.ok{background:#dcf3ea;color:var(--ok)}.chip.bad{background:#fde9e2;color:var(--bad)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pay{font-size:12.5px;color:var(--mut);display:flex;justify-content:space-between;border-top:1px dashed var(--line);padding:4px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:12px 4px;font-size:12.5px}nav button.on{color:var(--pri);box-shadow:inset 0 3px 0 var(--pri)}
+#m{position:fixed;inset:0;background:rgba(10,15,40,.55);display:none;align-items:flex-end;justify-content:center;z-index:20}#m.on{display:flex}
+#mb{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px}
+.login{max-width:380px;margin:12vh auto;padding:0 14px}#t{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#101828;color:#fff;padding:9px 15px;border-radius:10px;font-size:13px;display:none;z-index:30}
+</style></head><body>
+<div id="root"></div><div id="m"><div id="mb"></div></div><div id="t"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ====== SIRF YEH HISSA BADLEIN: naam, logo, Firebase keys ====== */
+const CFG={
+  name:'RMW Software',
+  tagline:'Clients, deals aur wasooli ka record',
+  logo:'🚀',            /* emoji ya image link (https://...) */
+  fb:{apiKey:'AIzaSyDT19qWUiOeQt1HmYMVwAvidqv4uSEgvyg',authDomain:'rmw-software.firebaseapp.com',projectId:'rmw-software',storageBucket:'rmw-software.firebasestorage.app',messagingSenderId:'530228779019',appId:'1:530228779019:web:21a19c2b7bd2108eec0f0e'}
+};
+/* ============================================================== */
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'Rs '+Math.round(+n||0).toLocaleString(),sum=(a,f)=>a.reduce((t,x)=>t+(+f(x)||0),0);
+const today=()=>new Date().toISOString().slice(0,10);
+const BASIS=['Ek dafa (fixed)','Monthly subscription','Revenue share','Custom']; 
+let U=null,F=[],C=[],tab='home',q='',ff='',unsub=[];
+document.title=CFG.name;
+function toast(m){const t=$('t');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)}
+function openM(h){$('mb').innerHTML=h;$('m').classList.add('on')}function closeM(){$('m').classList.remove('on')}
+$('m').addEventListener('click',e=>{if(e.target.id==='m')closeM()});
+if(!CFG.fb.apiKey){$('root').innerHTML='<div class="login"><div class="card"><h3>⚙️ Setup baqi hai</h3><p class="mut">File ke upar <b>CFG</b> mein apni Firebase keys, naam aur logo likhein. Firebase Console → Project settings → Your apps → Web app se keys milti hain.</p></div></div>'}
+else{
+firebase.initializeApp(CFG.fb);const auth=firebase.auth(),db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const col=n=>db.collection('users').doc(U.uid).collection(n);
+auth.onAuthStateChanged(u=>{U=u;unsub.forEach(f=>f());unsub=[];if(u){
+ unsub.push(col('fields').onSnapshot(s=>{F=s.docs.map(d=>({id:d.id,...d.data()}));render()}));
+ unsub.push(col('clients').onSnapshot(s=>{C=s.docs.map(d=>({id:d.id,...d.data()}));render()}))}else{F=[];C=[]}render()});
+window.authGo=async mode=>{const e=$('em').value.trim(),p=$('pw').value;if(!e||p.length<6)return toast('Email aur 6+ lafz ka password likhein');
+ try{mode==='up'?await auth.createUserWithEmailAndPassword(e,p):await auth.signInWithEmailAndPassword(e,p)}catch(x){toast(x.code==='auth/invalid-credential'?'Email ya password ghalat hai':x.code==='auth/email-already-in-use'?'Account pehle se hai. Login karein':x.message)}};
+window.reset=async()=>{const e=$('em').value.trim();if(!e)return toast('Pehle email likhein');try{await auth.sendPasswordResetEmail(e);toast('Reset link email par bhej diya')}catch(x){toast(x.message)}};
+window.out=()=>confirm('Logout karein?')&&auth.signOut();
+const paid=c=>sum(c.pay||[],p=>p.a),pend=c=>c.basis===BASIS[1]?0:Math.max(0,(+c.price||0)-paid(c));
+window.setTab=t=>{tab=t;render();scrollTo(0,0)};
+function render(){
+ if(!U){$('root').innerHTML=`<div class="login"><div class="card"><div class="logo" style="margin-bottom:10px;background:var(--pri2);color:#fff">${logo()}</div><h3>${esc(CFG.name)}</h3><p class="mut">${esc(CFG.tagline)}</p><label>Email</label><input id="em" type="email" autocomplete="username"><label>Password</label><input id="pw" type="password" autocomplete="current-password"><div class="acts"><button onclick="authGo('in')">Login</button><button class="g" onclick="reset()">Password bhool gaye?</button></div><p class="mut" style="margin:12px 0 4px">Pehli dafa? <a href="#" onclick="authGo('up');return false">Account banayein</a> (sirf apna ek account banayen).</p></div></div>`;return}
+ const T={home:homeV,clients:clientsV,fields:fieldsV,backup:backupV};
+ $('root').innerHTML=`<header><div class="logo">${logo()}</div><div><b>${esc(CFG.name)}</b><small>${esc(U.email)}</small></div><button class="s g" onclick="out()">Logout</button></header><main>${T[tab]()}</main><nav>${[['home','🏠 Home'],['clients','👥 Clients'],['fields','🗂 Fields'],['backup','💾 Backup']].map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('')}</nav>`}
+function logo(){return /^https?:/.test(CFG.logo)?`<img src="${esc(CFG.logo)}" alt="">`:esc(CFG.logo)}
+const fname=id=>(F.find(f=>f.id===id)||{name:'—'}).name;
+function homeV(){const rec=sum(C,paid),bak=sum(C,pend),mo=sum(C.filter(c=>c.basis===BASIS[1]&&c.status!=='band'),c=>c.price);
+ return `<div class="grid"><div class="card"><span class="mut">Kul clients</span><div class="big">${C.length}</div></div><div class="card"><span class="mut">Wasool hua</span><div class="big ok">${rs(rec)}</div></div><div class="card"><span class="mut">Baqi lena hai</span><div class="big bad">${rs(bak)}</div></div><div class="card"><span class="mut">Monthly income</span><div class="big">${rs(mo)}</div></div></div>
+ <div class="card"><h3>Field ke hisaab se</h3>${F.map(f=>{const L=C.filter(c=>c.field===f.id);return `<div class="row"><span><b>${esc(f.name)}</b> <span class="mut">${L.length} client</span></span><span class="ok">${rs(sum(L,paid))}</span></div>`}).join('')||'<p class="mut">Pehle Fields tab mein field (jaise Kiryana, Medical) add karein.</p>'}</div>
+ ${nobak()?'<div class="card" style="border-color:var(--bad)"><b class="bad">💾 Aaj ka backup nahi liya.</b><div class="acts"><button class="s" onclick="setTab(\'backup\')">Backup lein</button></div></div>':''}`}
+function nobak(){return C.length&&localStorage.getItem('bk')!==today()}
+function clientsV(){const L=C.filter(c=>(!ff||c.field===ff)&&(c.name+' '+(c.phone||'')).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ return `<div class="card"><div class="row"><h3 style="margin:0">Clients</h3><button onclick="clientForm()">+ Naya client</button></div><input placeholder="🔍 Naam ya phone" value="${esc(q)}" oninput="q=this.value;render();this.focus()"><select onchange="ff=this.value;render()"><option value="">Saari fields</option>${F.map(f=>`<option value="${f.id}" ${ff===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select></div>`+
+ (L.map(c=>`<div class="card"><div class="row"><b>${esc(c.name)}</b><span class="chip ${c.status==='band'?'bad':'ok'}">${c.status==='band'?'Band':'Active'}</span></div><div class="mut">${esc(fname(c.field))} · ${esc(c.basis)} · ${esc(c.date||'')}${c.phone?' · 📞 '+esc(c.phone):''}</div>
+ <div class="row"><span>${c.basis===BASIS[1]?'Monthly':'Deal'}: <b>${rs(c.price)}</b></span><span class="ok">Mila: ${rs(paid(c))}</span>${pend(c)?`<span class="bad">Baqi: ${rs(pend(c))}</span>`:''}</div>${c.note?`<div class="mut">📝 ${esc(c.note)}</div>`:''}
+ ${(c.pay||[]).map((p,i)=>`<div class="pay"><span>${esc(p.d)} ${esc(p.n||'')}</span><span>${rs(p.a)} <a href="#" class="bad" onclick="delPay('${c.id}',${i});return false">✕</a></span></div>`).join('')}
+ <div class="acts"><button class="s" onclick="payForm('${c.id}')">+ Payment</button><button class="s g" onclick="clientForm('${c.id}')">Edit</button><button class="s r" onclick="delClient('${c.id}')">Delete</button></div></div>`).join('')||'<div class="card mut">Koi client nahi. "+ Naya client" dabayein.</div>')}
+window.clientForm=id=>{if(!F.length)return toast('Pehle Fields tab mein field add karein');const c=C.find(x=>x.id===id)||{date:today(),basis:BASIS[0],status:'active',field:ff||F[0].id};
+ openM(`<h3>${id?'Client edit':'Naya client'}</h3><label>Client / Dukaan ka naam</label><input id="cn" value="${esc(c.name)}"><label>Phone</label><input id="cp" value="${esc(c.phone)}"><label>Field</label><select id="cf">${F.map(f=>`<option value="${f.id}" ${c.field===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select><label>Kis base par diya</label><select id="cb">${BASIS.map(b=>`<option ${c.basis===b?'selected':''}>${b}</option>`).join('')}</select><label>Rate (deal ya monthly, Rs)</label><input id="cr" type="number" value="${c.price??''}"><label>Date</label><input id="cd" type="date" value="${esc(c.date)}"><label>Status</label><select id="cs"><option value="active" ${c.status!=='band'?'selected':''}>Active</option><option value="band" ${c.status==='band'?'selected':''}>Band</option></select><label>Note (Gmail, link, shartein)</label><textarea id="cx" rows="2">${esc(c.note)}</textarea><div class="acts"><button onclick="saveClient('${id||''}')">Save</button><button class="g" onclick="closeM()">Cancel</button></div>`)};
+window.saveClient=async id=>{const n=$('cn').value.trim();if(!n)return toast('Naam likhein');const d={name:n,phone:$('cp').value.trim(),field:$('cf').value,basis:$('cb').value,price:+$('cr').value||0,date:$('cd').value||today(),status:$('cs').value,note:$('cx').value.trim()};
+ try{id?await col('clients').doc(id).update(d):await col('clients').add({...d,pay:[]});closeM();toast('Save ho gaya')}catch(e){toast(e.message)}};
+window.delClient=async id=>{if(confirm('Is client ka poora record delete karein?'))await col('clients').doc(id).delete()};
+window.payForm=id=>openM(`<h3>Payment add</h3><label>Raqam (Rs)</label><input id="pa" type="number"><label>Date</label><input id="pd" type="date" value="${today()}"><label>Tafseel (advance, mahine ki fees...)</label><input id="pn"><div class="acts"><button onclick="savePay('${id}')">Save</button><button class="g" onclick="closeM()">Cancel</button></div>`);
+window.savePay=async id=>{const a=+$('pa').value;if(!(a>0))return toast('Raqam likhein');const c=C.find(x=>x.id===id);await col('clients').doc(id).update({pay:[...(c.pay||[]),{a,d:$('pd').value||today(),n:$('pn').value.trim()}]});closeM();toast('Payment save')};
+window.delPay=async(id,i)=>{if(!confirm('Yeh payment hata dein?'))return;const c=C.find(x=>x.id===id),p=[...(c.pay||[])];p.splice(i,1);await col('clients').doc(id).update({pay:p})};
+function fieldsV(){return `<div class="card"><h3>Nayi field</h3><input id="fn" placeholder="Jaise Kiryana Store, Medical, Salon"><button onclick="addField()">+ Field add</button></div><div class="card"><h3>Fields (${F.length})</h3>${F.map(f=>`<div class="row"><span><b>${esc(f.name)}</b> <span class="mut">${C.filter(c=>c.field===f.id).length} client</span></span><span><button class="s g" onclick="renField('${f.id}')">Rename</button> <button class="s r" onclick="delField('${f.id}')">Delete</button></span></div>`).join('')||'<p class="mut">Abhi koi field nahi.</p>'}</div>`}
+window.addField=async()=>{const n=$('fn').value.trim();if(!n)return;await col('fields').add({name:n});toast('Field add')};
+window.renField=async id=>{const n=(prompt('Naya naam',fname(id))||'').trim();if(n)await col('fields').doc(id).update({name:n})};
+window.delField=async id=>{if(C.some(c=>c.field===id))return toast('Is field mein clients hain, pehle unhein hatayein');if(confirm('Field delete karein?'))await col('fields').doc(id).delete()};
+function backupV(){return `<div class="card"><h3>💾 Backup (Drive mein rakhne ke liye)</h3><p class="mut">Data Firestore mein cloud par mehfooz hai. Phone kho jaye to isi Email se login karein, sab wapas aa jata hai. Is ke ilawa file bhi Drive mein rakhein.</p><button onclick="dl()">⬇️ Backup file download</button></div><div class="card"><h3>♻️ Restore</h3><p class="mut">Purani backup file chunein. Maujooda data delete nahi hota, sirf wapas shamil hota hai.</p><input type="file" accept=".json" onchange="restore(this.files[0])"></div>`}
+window.dl=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({at:Date.now(),fields:F,clients:C},null,2)],{type:'application/json'}));a.download='agency-backup-'+today()+'.json';a.click();localStorage.setItem('bk',today());toast('Backup download ho gaya');render()};
+window.restore=async f=>{if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.fields)||!Array.isArray(x.clients))throw 0;const b=db.batch();x.fields.forEach(({id,...d})=>b.set(col('fields').doc(id),d));x.clients.forEach(({id,...d})=>b.set(col('clients').doc(id),d));await b.commit();toast('Restore mukammal')}catch(e){toast('Ghalat backup file')}};
+}
+</script></body></html>
